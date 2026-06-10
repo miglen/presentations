@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Security in Practice — Dev.bg edition · Миглен Евлогиев</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --blue:#304ffe; --blue-dk:#2238c9; --blue-soft:#EBF3FF; --blue-tint:#DBEAFF;
+  --mint:#69F0AE; --mint-soft:#E3FCEF; --mint-ink:#0d7a45;
+  --ink:#1F2429; --gray:#595959; --soft:#8e99ab;
+  --line:#E2E9F4; --line2:#c9d8f0;
+  --red:#C53A1E; --red-soft:#FAE6E7;
+  --amber:#9a6b00; --amber-soft:#FFF4DC;
+  --head:'Poppins','Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  --body:'Manrope',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+html,body{height:100%}
+body{
+  font-family:var(--body); background:#fff; color:var(--ink);
+  overflow:hidden; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:
+    linear-gradient(180deg, var(--blue-tint) 0%, rgba(219,234,255,.35) 22%, #fff 55%),
+    radial-gradient(700px 420px at 88% 105%, rgba(105,240,174,.16), transparent 65%);
+}
+body::after{
+  content:''; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.55;
+  background-image:radial-gradient(rgba(48,79,254,.10) 1px, transparent 1px);
+  background-size:30px 30px;
+  -webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 45%);
+          mask-image:linear-gradient(180deg,#000 0%,transparent 45%);
+}
+#deck{position:fixed; inset:0; z-index:1}
+.slide{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  padding:7vh 5vw 10vh; opacity:0; visibility:hidden;
+  transform:translateX(44px);
+  transition:opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1), visibility 0s linear .5s;
+}
+.slide.before{transform:translateX(-44px)}
+.slide.active{opacity:1; visibility:visible; transform:none; transition-delay:0s; z-index:2}
+.wrap{width:1200px; max-width:none; position:relative}
+
+/* ---------- type ---------- */
+.eyebrow{
+  display:inline-flex; align-items:center; gap:.5rem;
+  font:700 .72rem var(--body); letter-spacing:.14em; text-transform:uppercase;
+  color:var(--blue); background:var(--blue-soft); border-radius:999px;
+  padding:.42rem 1rem; margin-bottom:1.1rem;
+}
+h1{font-family:var(--head); font-size:clamp(2.6rem,6.6vw,5rem); font-weight:800; line-height:1.06; letter-spacing:-.02em}
+h2{font-family:var(--head); font-size:clamp(1.6rem,3.6vw,2.7rem); font-weight:700; line-height:1.15; letter-spacing:-.015em; margin-bottom:1.4rem}
+h2 .thin{font-weight:500; color:var(--gray)}
+.blue{color:var(--blue)} .mint{color:var(--mint-ink)} .red{color:var(--red)} .amb{color:var(--amber)}
+.hl{position:relative; white-space:nowrap}
+.hl::after{
+  content:''; position:absolute; left:-.08em; right:-.08em; bottom:.04em; height:.34em;
+  background:var(--mint); z-index:-1; border-radius:3px; transform:skewX(-8deg);
+}
+.hlb::after{background:#c3d9ff}
+.lead{font-size:clamp(.98rem,1.6vw,1.22rem); color:var(--gray); max-width:48em; font-weight:500}
+.mono{font-family:var(--mono)}
+.small{font-size:.8rem; color:var(--soft)}
+.src{position:absolute; bottom:-7vh; left:0; font-size:.7rem; color:var(--soft); font-family:var(--mono)}
+
+/* ---------- animations ---------- */
+@keyframes rise{from{opacity:0; transform:translateY(22px)} to{opacity:1; transform:none}}
+@keyframes pop{from{opacity:0; transform:scale(.93)} to{opacity:1; transform:none}}
+.auto{opacity:0}
+.active .auto{animation:rise .6s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--d,0s)}
+.active .auto.pop{animation-name:pop}
+.fr{opacity:0; transform:translateY(18px); transition:opacity .45s ease, transform .45s cubic-bezier(.2,.7,.2,1)}
+.fr.vis{opacity:1; transform:none}
+@media (prefers-reduced-motion:reduce){
+  .slide,.fr,.auto{transition:none!important; animation:none!important; opacity:1!important; transform:none!important}
+}
+/*CSS-PART2*/
+/* ---------- components ---------- */
+.grid{display:grid; gap:1rem}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)} .g5{grid-template-columns:repeat(5,1fr)}
+.card{
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  padding:1.2rem 1.3rem; position:relative;
+  box-shadow:0 14px 34px rgba(34,56,201,.07);
+}
+.card.hl2{background:var(--blue-soft); border-color:var(--line2)}
+.card.mintc{background:var(--mint-soft); border-color:#b9ecd3}
+.card.warn{background:var(--red-soft); border-color:#efc7c4}
+.card.dark{background:var(--ink); border-color:var(--ink); color:#EDF2FA; box-shadow:0 16px 38px rgba(31,36,41,.25)}
+.card.dark p{color:#b9c4d4}
+.card h3{font-family:var(--head); font-size:1rem; font-weight:600; margin-bottom:.4rem; display:flex; align-items:center; gap:.55rem}
+.card p{font-size:.88rem; color:var(--gray)}
+.num{
+  font:700 .78rem var(--head); color:#fff; background:var(--blue); border-radius:8px;
+  min-width:1.75rem; height:1.75rem; display:inline-flex; align-items:center; justify-content:center; flex:none;
+}
+.num.m{background:var(--mint); color:var(--ink)}
+.chip{
+  display:inline-block; font:700 .72rem var(--body); color:var(--blue);
+  background:var(--blue-soft); border-radius:999px; padding:.26rem .7rem;
+  margin:.18rem .25rem 0 0; white-space:nowrap;
+}
+.chip.m{color:var(--mint-ink); background:var(--mint-soft)}
+.chip.r{color:var(--red); background:var(--red-soft)}
+.chip.a{color:var(--amber); background:var(--amber-soft)}
+.chip.k{font-family:var(--mono); font-weight:600}
+.tag{font:800 .68rem var(--body); letter-spacing:.12em; text-transform:uppercase; color:var(--soft)}
+.bigstat{font:800 clamp(2rem,4.6vw,3.3rem)/1 var(--head); letter-spacing:-.02em}
+.statlb{font-size:.82rem; color:var(--gray); margin-top:.35rem}
+.quote{
+  border-left:4px solid var(--blue); background:var(--blue-soft);
+  border-radius:0 12px 12px 0; padding:.85rem 1.1rem;
+  font-size:clamp(.95rem,1.5vw,1.12rem); color:var(--ink); font-weight:600;
+}
+.pill{
+  display:inline-flex; align-items:center; gap:.55rem; font:700 .8rem var(--body);
+  background:#fff; border:1px solid var(--line2); border-radius:999px;
+  padding:.45rem 1.05rem; color:var(--gray); box-shadow:0 8px 22px rgba(34,56,201,.08);
+}
+.pill .dot{width:9px; height:9px; border-radius:50%; background:var(--mint); animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+code.k{font:600 .85em var(--mono); background:var(--blue-soft); border-radius:6px; padding:.12em .45em; color:var(--blue-dk)}
+
+/* ---------- rows (matrix) ---------- */
+.row{
+  display:flex; gap:1.1rem; align-items:center; background:#fff;
+  border:1px solid var(--line); border-radius:14px; padding:.85rem 1.15rem;
+  box-shadow:0 10px 26px rgba(34,56,201,.06);
+}
+.row b{font-family:var(--head); font-weight:600; font-size:.93rem}
+.row p{font-size:.82rem; color:var(--gray)}
+.row .lab{flex:none; width:148px}
+.row .lab b{font-size:.9rem}
+
+/* ---------- pentest table ---------- */
+.ptbl{display:flex; flex-direction:column; border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; box-shadow:0 12px 30px rgba(34,56,201,.07)}
+.ptr{display:grid; grid-template-columns:.92fr 1fr 1.55fr 1.18fr 1.62fr; gap:.85rem; padding:.4rem .95rem; align-items:center; border-bottom:1px solid var(--line)}
+.ptr:last-child{border-bottom:0}
+.ptr:nth-child(even){background:#fafcff}
+.ptr.hd{background:var(--blue-soft); border-bottom:1px solid var(--line2)}
+.ptr.hd span{font:800 .62rem var(--body); letter-spacing:.08em; text-transform:uppercase; color:var(--blue)}
+.ptr.ak{background:var(--mint-soft)}
+.ptr .tool{font:700 .85rem var(--head); color:var(--ink)}
+.ptr small{font-size:.735rem; color:var(--gray); line-height:1.3}
+.ac{font:700 .64rem var(--mono); padding:.2rem .5rem; border-radius:6px; white-space:nowrap; display:inline-block}
+.ac.full{color:var(--red); background:var(--red-soft)}
+.ac.part{color:var(--amber); background:var(--amber-soft)}
+.ac.hitl{color:var(--blue); background:var(--blue-soft)}
+.ac.cont{color:var(--mint-ink); background:var(--mint-soft)}
+.ac.hyb{color:#6b3fb5; background:#efe6fb}
+.lgnd{display:flex; flex-wrap:wrap; gap:.5rem 1.1rem; font:700 .72rem var(--body); color:var(--gray)}
+.lgnd b{display:inline-flex; align-items:center; gap:.4rem; font-weight:700}
+.lgnd i{width:11px; height:11px; border-radius:3px; font-style:normal; display:inline-block}
+
+/* ---------- weight bars ---------- */
+.wb{display:flex; align-items:center; gap:.8rem; font-size:.84rem}
+.wb .nm{width:260px; flex:none; font-weight:700}
+.wb .tr{flex:1; height:12px; background:var(--blue-soft); border-radius:999px; overflow:hidden}
+.wb .fl{height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,var(--blue),#5e7bff); transition:width 1s cubic-bezier(.2,.7,.2,1); transition-delay:var(--d,0s)}
+.active .wb .fl{width:var(--w)}
+.wb .pc{width:38px; flex:none; text-align:right; font:700 .8rem var(--mono); color:var(--blue)}
+
+/* ---------- flow / layers ---------- */
+.flow{display:flex; align-items:stretch; gap:.55rem; flex-wrap:wrap}
+.fnode{flex:1; min-width:140px; background:#fff; border:1px solid var(--line); border-radius:13px; padding:.85rem .95rem; text-align:center; box-shadow:0 10px 24px rgba(34,56,201,.06)}
+.fnode b{display:block; font-family:var(--head); font-weight:600; font-size:.88rem; margin-bottom:.2rem}
+.fnode span{font-size:.74rem; color:var(--gray); display:block}
+.farr{display:flex; align-items:center; color:var(--soft); font-size:1.15rem; flex:none}
+.layer{
+  display:flex; gap:1.1rem; align-items:center; border-radius:14px; padding:1rem 1.3rem;
+  border:1px solid var(--line); background:#fff; box-shadow:0 12px 30px rgba(34,56,201,.07);
+}
+.layer .ln{font:800 2rem/1 var(--head); flex:none; width:52px; text-align:center}
+.layer b{font-family:var(--head); font-weight:700; font-size:1rem; display:block}
+.layer p{font-size:.85rem; color:var(--gray)}
+
+/* ---------- cost cascade ---------- */
+.casc{display:flex; flex-direction:column; gap:.5rem; align-items:center; margin:.2rem 0}
+.cstep{display:flex; align-items:center; gap:.9rem; border-radius:13px; padding:.6rem 1.15rem; box-shadow:0 10px 24px rgba(34,56,201,.1); max-width:100%}
+.cstep .cn{font:800 1.02rem var(--head); flex:none}
+.cstep .csub{font-size:.71rem; opacity:.82; font-weight:600; display:block; margin-top:.04rem}
+.cstep .cmid{flex:1; font-size:.74rem; font-weight:600; opacity:.92; text-align:left; min-width:0}
+.cstep .ccost{flex:none; font:800 .67rem var(--mono); padding:.26rem .6rem; border-radius:7px; white-space:nowrap; color:#fff}
+.cstep.s1{background:var(--mint-soft); color:#0d7a45; border:1px solid #9be3c0}
+.cstep.s1 .ccost{background:#0d7a45}
+.cstep.s2{background:#e7f0ff; color:#1f3bbf; border:1px solid #bcd0fb}
+.cstep.s2 .ccost{background:#2238c9}
+.cstep.s3{background:#fff3d8; color:#8a5a00; border:1px solid #f1d699}
+.cstep.s3 .ccost{background:#9a6b00}
+.cstep.s4{background:#efe6fb; color:#5b2ea6; border:1px solid #d6c2f2}
+.cstep.s4 .ccost{background:#6b3fb5}
+.caxis{display:flex; justify-content:space-between; width:100%; font:800 .62rem var(--body); letter-spacing:.07em; text-transform:uppercase; color:var(--soft)}
+
+/* ---------- terminal ---------- */
+.term{
+  background:var(--ink); border-radius:14px; padding:1rem 1.2rem; color:#d7e3f4;
+  font:500 .8rem/1.8 var(--mono); box-shadow:0 16px 38px rgba(31,36,41,.28); overflow:hidden;
+}
+.term .tt{display:flex; gap:.4rem; margin-bottom:.6rem}
+.term .tt i{width:10px; height:10px; border-radius:50%; background:#3a4654; font-style:normal}
+.term .tt i:first-child{background:#ff5f57}.term .tt i:nth-child(2){background:#febc2e}.term .tt i:nth-child(3){background:#28c840}
+.term .c{color:#69F0AE} .term .d{color:#7d8da3} .term .b{color:#8fa6ff}
+
+/* ---------- UI chrome ---------- */
+#bar{position:fixed; top:0; left:0; height:4px; width:0; background:linear-gradient(90deg,var(--blue),var(--mint)); z-index:50; transition:width .35s ease; border-radius:0 3px 3px 0}
+#logo{position:fixed; top:1.05rem; left:1.4rem; z-index:40; display:flex; align-items:center}
+#logo img{height:21px; width:auto; display:block}
+#logo span{font:700 .78rem var(--body); color:var(--soft); margin-left:.6rem; letter-spacing:.02em; padding-top:2px}
+#chrome{position:fixed; left:0; right:0; bottom:0; z-index:40; display:flex; align-items:center; justify-content:space-between; padding:.8rem 1.4rem; pointer-events:none; font-family:var(--body)}
+#brand{font:700 .68rem var(--body); color:var(--soft); letter-spacing:.1em; text-transform:uppercase}
+#navui{display:flex; align-items:center; gap:.7rem; pointer-events:auto}
+#ctr{font:700 .78rem var(--mono); color:var(--soft); min-width:54px; text-align:right}
+.nbtn{
+  width:40px; height:40px; border-radius:10px; border:1px solid var(--blue);
+  background:#fff; color:var(--blue); font-size:1rem; cursor:pointer; transition:.2s;
+}
+.nbtn:hover{background:var(--blue); color:#fff; transform:translateY(-1px)}
+.hint{position:fixed; bottom:.95rem; left:50%; transform:translateX(-50%); z-index:40; font:600 .72rem var(--body); color:var(--soft)}
+.hint kbd{border:1px solid var(--line2); border-bottom-width:2px; border-radius:5px; padding:.05rem .42rem; font-family:var(--mono); color:var(--gray); background:#fff}
+
+@media (max-width:900px){
+  .g3,.g4,.g5{grid-template-columns:repeat(2,1fr)}
+  .g2{grid-template-columns:1fr}
+  .wb .nm{width:150px}
+  .slide{padding:6vh 5vw 12vh}
+}
+/* ---------- about: photo + inbox ---------- */
+.photo{position:relative; display:inline-block}
+.photo img{
+  width:clamp(220px,24vw,320px); aspect-ratio:1; object-fit:cover; display:block;
+  border-radius:24px; filter:grayscale(1) contrast(1.06);
+  border:1px solid var(--line); box-shadow:0 26px 60px rgba(34,56,201,.18);
+}
+.photo::before{content:''; position:absolute; top:-16px; left:-16px; width:84px; height:84px; border-radius:20px; background:var(--blue-tint); z-index:-1}
+.photo::after{content:''; position:absolute; right:-16px; bottom:-16px; width:84px; height:84px; border-radius:20px; background:var(--mint); z-index:-1}
+.mail{display:flex; align-items:center; gap:.75rem; padding:.62rem .15rem; border-bottom:1px dashed var(--line)}
+.mail:last-child{border-bottom:0}
+.mail .dot-m{width:10px; height:10px; border-radius:50%; flex:none}
+.mail .addr{font:600 clamp(.92rem,1.7vw,1.18rem) var(--mono); letter-spacing:-.01em}
+.mail .when{margin-left:auto; font:700 .68rem var(--body); color:var(--soft); letter-spacing:.07em; text-transform:uppercase; text-align:right}
+.mail.old .addr{text-decoration:line-through; text-decoration-thickness:2.5px; opacity:.55}
+.mail.old .dot-m{opacity:.45}
+
+@media print{
+  body{overflow:visible}
+  #bar,#chrome,.hint,#logo{display:none!important}
+  .slide{position:relative; inset:auto; opacity:1!important; visibility:visible!important; transform:none!important; height:100vh; page-break-after:always}
+  .auto,.fr{opacity:1!important; transform:none!important; animation:none!important}
+  .wb .fl{width:var(--w)!important}
+}
+
+/* ---- merged defensive-section styles ---- */
+:root{--violet:#6b3fb5; --violet-soft:#efe6fb}
+.vi{color:var(--violet)}
+.eyebrow.r{color:var(--red); background:var(--red-soft)}
+.eyebrow.v{color:var(--violet); background:var(--violet-soft)}
+.eyebrow.m{color:var(--mint-ink); background:var(--mint-soft)}
+.tnum{font:800 .8rem var(--mono); color:var(--blue); letter-spacing:.06em}
+.card .ic{font-size:1.05rem; flex:none}
+.card.viol{background:var(--violet-soft); border-color:#d6c2f2}
+.dot{width:1.7rem; height:1.7rem; border-radius:8px; background:var(--blue); color:#fff; font:800 .82rem var(--head); display:inline-flex; align-items:center; justify-content:center; flex:none}
+.dot.m{background:var(--mint); color:var(--ink)} .dot.r{background:var(--red)} .dot.v{background:var(--violet)}
+.banner{display:flex; gap:.85rem; align-items:center; border-radius:13px; padding:.85rem 1.15rem; font-size:.92rem; font-weight:600; margin-top:.9rem}
+.banner.acc{background:var(--mint-soft); border:1px solid #b9ecd3; color:var(--ink)}
+.banner.warn{background:var(--red-soft); border:1px solid #efc7c4; color:var(--ink)}
+.banner b{font-family:var(--head)}
+.banner .bi{font-size:1.3rem; flex:none}
+.stat{background:#fff; border:1px solid var(--line); border-radius:16px; padding:1.4rem 1.3rem; box-shadow:0 16px 38px rgba(34,56,201,.09); text-align:left}
+.stat .big{font:800 clamp(2.4rem,5.4vw,4rem)/1 var(--head); letter-spacing:-.02em}
+.stat .lb{font-size:.88rem; color:var(--gray); margin-top:.5rem; font-weight:600}
+.stat.b1 .big{color:var(--blue)} .stat.b2 .big{color:var(--red)} .stat.b3 .big{color:var(--violet)} .stat.b4 .big{color:var(--amber)}
+/* dfs: keep defensive slides' tighter card sizing (verified to fit dense 6-card grids) */
+.dfs .card{padding:1rem 1.15rem}
+.dfs .card h3{font-size:.96rem; gap:.5rem; line-height:1.25}
+.dfs .card p{font-size:.84rem}
+.dfs .grid{gap:.85rem}
+
+/* ---- SSDLC table ---- */
+.ptbl.sdl .ptr{grid-template-columns:1.18fr 1.12fr 1.62fr; gap:.8rem}
+.ptbl.sdl .tool{display:flex; align-items:center; gap:.5rem; font-size:.82rem}
+.ptbl.sdl small{font-size:.72rem}
+.pn{font:800 .66rem var(--mono); color:#fff; background:var(--blue); border-radius:6px; min-width:1.3rem; height:1.3rem; display:inline-flex; align-items:center; justify-content:center; flex:none}
+.pn.hot{background:var(--red)} .pn.easy{background:var(--mint); color:var(--ink)}
+.ossm{font:600 .71rem var(--mono); color:var(--mint-ink); line-height:1.35}
+
+/* ---- GRC screenshots ---- */
+.shot{display:flex; justify-content:center; align-items:center}
+.shot img{max-width:100%; max-height:60vh; border-radius:14px; border:1px solid var(--line); box-shadow:0 22px 50px rgba(34,56,201,.16); background:#fff}
+.cap{text-align:center; color:var(--gray); font-size:.88rem; font-weight:600; margin:.9rem auto 0; max-width:50em}
+
+/* ---- benchmark leaderboards ---- */
+.bgrid{display:grid; grid-template-columns:.95fr 1.25fr; gap:1.1rem; align-items:start}
+.ovr{background:var(--blue-soft); border:1px solid var(--line2); border-radius:14px; padding:1.05rem 1.2rem}
+.ovr h3{font-family:var(--head); font-size:.95rem; font-weight:700; margin-bottom:.5rem; display:flex; align-items:center; gap:.5rem}
+.ovr p{font-size:.83rem; color:var(--gray)}
+.ovr .meta{margin-top:.7rem; font:700 .68rem var(--mono); color:var(--blue); letter-spacing:.04em}
+.lb{display:flex; flex-direction:column; gap:.4rem}
+.lbr{display:flex; align-items:center; gap:.75rem; background:#fff; border:1px solid var(--line); border-radius:11px; padding:.45rem .8rem; box-shadow:0 8px 20px rgba(34,56,201,.05)}
+.lbr.t1{border-color:#f1d699; background:#fffdf4}
+.lbr .rk{font:800 .92rem var(--head); color:var(--soft); width:1.5rem; text-align:center; flex:none}
+.lbr.t1 .rk{color:#c79a00}
+.lbr .nm{font:700 .86rem var(--body); flex:none; width:10.5rem}
+.lbr .nm small{display:block; font-weight:600; color:var(--soft); font-size:.71rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.lbr .tr{flex:1; height:9px; border-radius:999px; background:var(--blue-soft); overflow:hidden}
+.lbr .tf{height:100%; border-radius:999px; background:linear-gradient(90deg,var(--blue),#5e7bff); width:0; transition:width 1s cubic-bezier(.2,.7,.2,1); transition-delay:var(--d,0s)}
+.lbr.t1 .tf{background:linear-gradient(90deg,#e0a800,#ffce4d)}
+.active .lbr .tf{width:var(--w)}
+.lbr .sc{font:800 .92rem var(--mono); color:var(--blue); flex:none; width:3.4rem; text-align:right}
+.lbr.t1 .sc{color:#b58900}
+.lblink{margin-top:.6rem; font:700 .74rem var(--mono); color:var(--blue)}
+.lbnote{font-size:.78rem; color:var(--soft); margin-top:.45rem}
+
+/* ---- fit-to-viewport scaling + presenting mode ---- */
+.slide{padding:0 !important}
+.wrap{transform-origin:center center; will-change:transform}
+#chrome, .hint{transition:opacity .35s ease}
+body.presenting #chrome, body.presenting .hint{opacity:0; pointer-events:none}
+body.presenting.show-ui #chrome{opacity:1; pointer-events:auto}
+body.presenting{cursor:none}
+body.presenting.show-ui{cursor:default}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="logo"><img src="data:image/png;base64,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" alt="dev.bg"><span>// Cyber Security</span></div>
+<main id="deck">
+<!-- 1 · HERO -->
+<section class="slide">
+  <div class="wrap" style="text-align:center">
+    <div class="auto" style="--d:.05s; margin-bottom:1.7rem">
+      <span class="pill"><span class="dot"></span> Dev.bg · Cyber Security Group · 10 юни 2026 · София</span>
+    </div>
+    <h1 class="auto" style="--d:.2s">AI Security<br><span class="hl">in Practice</span></h1>
+    <p class="lead auto" style="--d:.45s; margin:1.7rem auto 0">Детерминистична основа. Селективно AI усилване.<br>И контрол, който остава ваш.</p>
+    <div class="auto" style="--d:.65s; margin-top:2.3rem; font-weight:700; font-size:.92rem; color:var(--gray)">
+      Миглен Евлогиев <span style="color:var(--soft)">·</span> CISO @ Evrotrust <span style="color:var(--soft)">·</span> <span class="blue">miglen.com</span>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · ABOUT -->
+<section class="slide">
+  <div class="wrap">
+    <div class="grid" style="grid-template-columns:auto 1fr; gap:clamp(1.6rem,4vw,3.2rem); align-items:center">
+      <div class="auto pop" style="--d:.12s">
+        <div class="photo"><img src="data:image/jpeg;base64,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" alt="Миглен Евлогиев"></div>
+      </div>
+      <div>
+        <div class="eyebrow auto">Кой стои пред вас</div>
+        <h2 class="auto" style="--d:.08s; margin-bottom:.5rem">Миглен Евлогиев</h2>
+        <p class="lead auto" style="--d:.15s; margin-bottom:1.5rem">CISO @ Evrotrust · Председател на Българската асоциация по киберсигурност · <span class="blue" style="font-weight:800">miglen.com</span></p>
+        <div class="card auto" style="--d:.25s; padding:1.1rem 1.4rem">
+          <div class="tag" style="margin-bottom:.5rem">Опитът ми, в пощенски кутии</div>
+          <div class="mail auto" style="--d:.40s"><span class="dot-m" style="background:#1FAB98"></span><span class="addr" style="color:#1FAB98">miglen@evrotrust.com</span><span class="when" style="color:#1FAB98">сега · CISO</span></div>
+          <div class="mail old auto" style="--d:.52s"><span class="dot-m" style="background:#0C0A09"></span><span class="addr" style="color:#0C0A09">miglen@payhawk.com</span><span class="when">security от нулата до unicorn</span></div>
+          <div class="mail old auto" style="--d:.64s"><span class="dot-m" style="background:#FF9900"></span><span class="addr" style="color:#FF9900">miglen@amazon.com</span><span class="when">founding engineer · AWS Managed Security</span></div>
+          <div class="mail old auto" style="--d:.76s"><span class="dot-m" style="background:#0096D6"></span><span class="addr" style="color:#0096D6">miglen@hp.com</span><span class="when">началото</span></div>
+        </div>
+        <p class="small auto" style="--d:.9s; margin-top:1rem">15+ години в киберсигурността · OWASP Sofia · основател на XAKEP.bg и Българската фондация за киберсигурност · 2000+ часа обучения</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · AGENDA -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Следващите ~50 минути</div>
+    <h2 class="auto" style="--d:.08s">За какво ще си говорим</h2>
+    <div class="grid g4" style="gap:.7rem">
+      <div class="card auto" style="--d:.16s"><h3><span class="num">01</span> Контекст &amp; тенденции</h3><p>Числата, агентен AI, Shadow AI, AI у нападателя.</p></div>
+      <div class="card auto" style="--d:.21s"><h3><span class="num">02</span> Заплахи към моделите</h3><p>OWASP LLM Top 10 и веригата на доставки.</p></div>
+      <div class="card auto" style="--d:.26s"><h3><span class="num">03</span> Грешният въпрос</h3><p>Защо „AI или NoAI?“ смесва три решения.</p></div>
+      <div class="card auto" style="--d:.31s"><h3><span class="num">04</span> Модели &amp; архитектура</h3><p>Операционни модели, хибрид, каскада по цена.</p></div>
+      <div class="card auto" style="--d:.36s"><h3><span class="num">05</span> Инструменти по проблем</h3><p>SAST, secrets, DAST, posture, SSDLC, pentest.</p></div>
+      <div class="card auto" style="--d:.41s"><h3><span class="num">06</span> Модел на зрялост</h3><p>Foundation → Assisted → Governed → Resilient.</p></div>
+      <div class="card auto" style="--d:.46s"><h3><span class="num">07</span> Управление &amp; GRC</h3><p>Политика, идентифициране, контроли, хора.</p></div>
+      <div class="card auto" style="--d:.51s"><h3><span class="num">08</span> Реалити чек</h3><p>Mythos, Fable 5 — намерени ≠ поправени.</p></div>
+      <div class="card auto" style="--d:.56s"><h3><span class="num">09</span> На практика</h3><p>Изберете модел по бенчмарк; изградете рамка.</p></div>
+      <div class="card auto" style="--d:.61s"><h3><span class="num">10</span> Бенчмаркове</h3><p>Secure code · SOC · Offensive.</p></div>
+      <div class="card auto" style="--d:.66s"><h3><span class="num">11</span> Изводи</h3><p>Какво да отнесете със себе си.</p></div>
+      <div class="card auto mintc" style="--d:.71s"><h3><span class="num m">12</span> Q&amp;A</h3><p>Питайте ме всичко.</p></div>
+    </div>
+  </div>
+</section>
+<!-- 3.1 · LANDSCAPE STATS -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="auto" style="--d:.05s; margin-bottom:1.2rem"><span class="pill"><span class="d"></span> Defensive Security · контекст</span></div>
+    <h1 class="auto" style="--d:.15s; margin-bottom:1rem">AI в защитната<br><span class="hl">сигурност</span></h1>
+    <p class="lead auto" style="--d:.35s; margin-bottom:1.6rem">AI остава — и ще разчитаме на него все повече. Въпросът не е „дали“, а <b>как да го управляваме</b>, преди той да управлява нас.</p>
+    <div class="grid g4">
+      <div class="stat b1 auto" style="--d:.5s"><div class="big"><span data-count data-to="1000">0</span>%</div><div class="lb">ръст на AI трафика</div></div>
+      <div class="stat b2 auto" style="--d:.6s"><div class="big"><span data-count data-to="400">0</span>%</div><div class="lb">повече AI-захранвани атаки <span class="small">(1 от 5 атаки)</span></div></div>
+      <div class="stat b3 auto" style="--d:.7s"><div class="big"><span data-count data-to="75">0</span>%</div><div class="lb">от съдържанието вече е AI-генерирано</div></div>
+      <div class="stat b4 auto" style="--d:.8s"><div class="big"><span data-count data-to="90">0</span>%</div><div class="lb">от компаниите нямат контрол върху AI</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · TREND 1 · AGENTIC AI -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow v auto"><span class="tnum">Тенденция № 1</span></div>
+    <h2 class="auto" style="--d:.08s">Агентният AI — <span class="thin">от чатбот към действащ актьор</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.2rem">Най-голямата промяна от последната година: моделите вече не само отговарят, а изпълняват задачи автономно — с достъп до инструменти, системи и данни през протоколи като <b>MCP</b>.</p>
+    <div class="grid g2">
+      <div class="card fr"><h3><span class="ic">🛠</span> Достъп до инструменти</h3><p>Агентите викат API, изпълняват код, четат и пишат файлове, изпращат съобщения — с правата, които някой им е дал (или е забравил да ограничи).</p></div>
+      <div class="card fr"><h3><span class="ic">⚡</span> Машинна скорост, машинен мащаб</h3><p>Една грешна инструкция се изпълнява за секунди в стотици системи. Времето за реакция на човек не е достатъчно.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🌐</span> Изложени MCP сървъри</h3><p>8 000+ MCP сървъра са публично достъпни; <b>36,7% са уязвими на SSRF</b> — мост за латерално движение в облачни среди.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🦞</span> Кризата OpenClaw</h3><p>40 000+ изложени инстанции на AI агенти с идентификационни данни в чист текст и <b>1 184 зловредни „умения“</b> в един маркетплейс.</p></div>
+    </div>
+    <div class="banner acc fr"><span class="bi">📌</span><div><b>Акцент:</b> Агентът е нечовешка идентичност (NHI) — регистрирайте го, дайте му собственик и най-малки права.</div></div>
+  </div>
+</section>
+
+<!-- 3 · TREND 2 · SHADOW AI -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow v auto"><span class="tnum">Тенденция № 2</span></div>
+    <h2 class="auto" style="--d:.08s">Shadow AI — <span class="thin">неуправляваната употреба</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.2rem">Служителите не чакат одобрение. Shadow AI се проявява в три наблюдаеми поведения — обикновено без зъл умисъл, но със сериозни последствия.</p>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="ic">📤</span> Данни в публични модели</h3><p>Фирмени документи, лични данни и стратегия се поставят в публични чатботове — без одитна следа и без механизъм за изтегляне.</p></div>
+      <div class="card fr"><h3><span class="ic">🛒</span> Неодобрени инструменти</h3><p>Екипите купуват AI услуги без преглед за сигурност, оценка на доставчика или IAM интеграция.</p></div>
+      <div class="card fr"><h3><span class="ic">🔌</span> LLM API директно в кода</h3><p>Разработчици вграждат външни модели в продукционни приложения без контроли, лимити и управление.</p></div>
+    </div>
+    <div class="banner warn fr"><span class="bi">⚠️</span><div><b>Внимание:</b> Пълната забрана не работи — тя само прави употребата невидима. Управлявайте я: <b>одобрени инструменти + ясни правила + наблюдение.</b></div></div>
+  </div>
+</section>
+
+<!-- 4 · TREND 3 · ATTACKER AI -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow v auto"><span class="tnum">Тенденция № 3</span></div>
+    <h2 class="auto" style="--d:.08s">AI в ръцете на нападателя</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.1rem">Същите способности, които ускоряват бизнеса, ускоряват и атаките — по-евтини, по-убедителни, по-мащабни.</p>
+    <div class="grid g4">
+      <div class="card fr warn"><h3><span class="ic">🎭</span> Deepfake измами</h3><p>Гласово и видео клониране на ръководители — „нареждания“ за плащания и достъп, неразличими на пръв поглед от истинските.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🎣</span> AI фишинг</h3><p>Перфектен език, личен контекст от социални мрежи, мащаб на хиляди уникални писма — старите признаци („лош правопис“) вече не работят.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🔓</span> Автоматизирано разузнаване и експлоатация</h3><p>AI ускорява откриването на уязвимости и писането на експлойти — прозорецът между публикуване и атака се свива.</p></div>
+      <div class="card fr mintc"><h3><span class="ic">🛡</span> Защитата също използва AI</h3><p>Поведенчески анализ (UBA), корелация на сигнали и приоритизиране на заплахи — AI намалява умората от аларми и ускорява реакцията.</p></div>
+    </div>
+    <div class="banner acc fr"><span class="bi">📌</span><div><b>Акцент:</b> Верификация по втори канал за всяко необичайно искане — гласът и видеото вече не са доказателство.</div></div>
+  </div>
+</section>
+<!-- 5 · OWASP LLM TOP 10 -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow r auto">Заплахи · OWASP LLM Top 10</div>
+    <h2 class="auto" style="--d:.08s">Как атакуват самите модели</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1rem">AI системите имат собствени, нови класове уязвимости — които класическите контроли не покриват. Най-важните за регистъра на риска:</p>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="chip r" style="margin:0">LLM01</span> Prompt injection</h3><p>Зловредни инструкции, скрити в съдържание (имейл, документ, уеб), които моделът изпълнява. Верижно със SQL инжекция → пълно компрометиране на агента.</p></div>
+      <div class="card fr"><h3><span class="chip r" style="margin:0">LLM04</span> Отравяне на данни</h3><p>Манипулирани обучителни или RAG данни променят поведението на модела незабелязано.</p></div>
+      <div class="card fr"><h3><span class="chip r" style="margin:0">Jailbreak</span></h3><p>Техники за изключване на вградените ограничения — моделът прави това, което политиката забранява.</p></div>
+      <div class="card fr"><h3><span class="chip r" style="margin:0">LLM02</span> Изтичане на информация</h3><p>Моделът разкрива данни от обучението, системния prompt или контекста на други потребители.</p></div>
+      <div class="card fr"><h3><span class="chip r" style="margin:0">Халюцинации</span></h3><p>Уверено поднесени неверни отговори — рискът е операционен: грешни решения, грешен код, грешни съвети към клиенти.</p></div>
+      <div class="card fr warn"><h3><span class="chip r" style="margin:0">LLM06</span> Прекомерна автономност</h3><p>Агент с повече права и инструменти от нужното — всяка слабост по-горе се умножава по обхвата на достъпа му.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · AI SUPPLY CHAIN -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow r auto">Заплахи</div>
+    <h2 class="auto" style="--d:.08s">Веригата на доставки на AI</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.2rem">Моделът, който използвате, рядко е „ваш“. Той идва от доставчик, маркетплейс или open-source хранилище — и носи рисковете на целия си път дотук.</p>
+    <div class="grid g2">
+      <div class="card fr"><h3><span class="ic">📦</span> Предобучени модели от хранилища</h3><p>Изтеглени модели могат да съдържат зловреден код или задни врати — проверявайте източника, подписите и хешовете.</p></div>
+      <div class="card fr"><h3><span class="ic">🔗</span> Външни API и под-доставчици</h3><p>Вашият AI доставчик ползва свои доставчици. Къде отиват данните ви? Кой ги съхранява, обучава ли се върху тях?</p></div>
+      <div class="card fr warn"><h3><span class="ic">🧩</span> Разширения, плъгини и „умения“</h3><p>Маркетплейсите за агентни умения са новият вектор — спомнете си 1 184-те зловредни умения от кризата OpenClaw.</p></div>
+      <div class="card fr mintc"><h3><span class="ic">📋</span> Отговорът: AI-BOM</h3><p>Инвентар на всички AI компоненти (модели, API, набори данни, плъгини) с произход, версия и собственик — както SBOM, но за AI.</p></div>
+    </div>
+    <div class="banner acc fr"><span class="bi">📌</span><div><b>Акцент:</b> Третирайте AI доставчиците като всеки критичен доставчик по NIS 2 — оценка, договор, наблюдение.</div></div>
+  </div>
+</section>
+
+
+<!-- 4 · FRAMING -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Рамката</div>
+    <h2 class="auto" style="--d:.08s">Вие вече знаете как да защитавате софтуер.</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.6rem">Тази сесия е за това <b>къде AI променя икономиката</b>, къде променя attack surface-а — и как да го възприемете, без да предадете контрола.</p>
+    <div style="display:flex; flex-direction:column; gap:.9rem">
+      <div class="card fr" style="display:flex; gap:1.1rem; align-items:center">
+        <span class="num">1</span>
+        <div><h3 style="margin-bottom:.2rem">Детерминистична основа — първо</h3>
+        <p>SAST, SCA, secrets, DAST, SBOM, IaC, cloud posture, policy gates, ownership. Блокиращи, одитируеми, доказани.</p></div>
+      </div>
+      <div class="card fr" style="display:flex; gap:1.1rem; align-items:center">
+        <span class="num">2</span>
+        <div><h3 style="margin-bottom:.2rem">Селективно AI усилване — второ</h3>
+        <p>Autofix, обяснения, triage, по-малко false positives, приоритизация, насочен red teaming. Маха toil, без да става нова неуправлявана зависимост.</p></div>
+      </div>
+      <div class="card fr mintc" style="display:flex; gap:1.1rem; align-items:center">
+        <span class="num m">3</span>
+        <div><h3 style="margin-bottom:.2rem">AI-специфични контроли — само където има AI</h3>
+        <p>RAG, copilots, агенти → prompt-injection защита, tool permission граници, output валидация, AI red-team evals, provenance на модели и данни.</p></div>
+      </div>
+    </div>
+    <div class="src">NIST AI 600-1 · MITRE ATLAS / SAFE-AI · OWASP LLM Top 10 (2025)</div>
+  </div>
+</section>
+
+<!-- 5 · WRONG QUESTION -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Грешният въпрос</div>
+    <h2 class="auto" style="--d:.08s">„AI или NoAI?“ <span class="thin">смесва три различни решения</span></h2>
+    <div class="grid g3" style="margin-bottom:1.3rem">
+      <div class="card fr"><h3><span class="num">A</span> Кой притежава контролите?</h3><p>Комерсиална платформа със support и dashboards — или OSS стек, който вие интегрирате и владеете.</p></div>
+      <div class="card fr"><h3><span class="num">B</span> Кой притежава inference-а?</h3><p>Hosted модел на vendor (данните пътуват) — или собствен/частен модел (данните остават, но и operations-ът е ваш).</p></div>
+      <div class="card fr"><h3><span class="num">C</span> Какъв е обхватът?</h3><p>Защитавате класически софтуер с помощта на AI — или защитавате <b>самите AI-enabled приложения</b>. Различни проблеми, различни инструменти.</p></div>
+    </div>
+    <p class="quote fr">Не позиционирайте „NoAI“ и „AI“ като взаимно изключващи се стратегии. <span class="blue">Те са слоеве.</span></p>
+    <div class="src">NIST AI 600-1 (govern · map · measure · manage) · MITRE SAFE-AI</div>
+  </div>
+</section>
+
+<!-- 6 · OPERATING MODELS -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Операционни модели</div>
+    <h2 class="auto" style="--d:.08s">Петте модела <span class="thin">— и какво им коства</span></h2>
+    <div style="display:flex; flex-direction:column; gap:.55rem">
+      <div class="row fr">
+        <div class="lab"><b>NoAI · Paid</b><p class="small">регулирани екипи</p></div>
+        <p style="flex:1">Комерсиален скенер без AI triage/autofix. Ясна отговорност, лесен procurement, зрели workflows. <b>Цена:</b> alert умора, по-бавна ремедиация.</p>
+        <div style="flex:none"><span class="chip k">Snyk core</span><span class="chip k">CodeQL</span></div>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>NoAI · OSS</b><p class="small">инженерни екипи</p></div>
+        <p style="flex:1">Отворени скенери, нула LLM. Ниска цена, локален контрол, прозрачност. <b>Цена:</b> интеграцията и governance са върху вас.</p>
+        <div style="flex:none"><span class="chip k">Semgrep CE</span><span class="chip k">Trivy</span><span class="chip k">ZAP</span></div>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>AI · Paid</b><p class="small">скорост в мащаб</p></div>
+        <p style="flex:1">Vendor-ът влага AI в детекция, triage, autofix, приоритизация. Бърза ремедиация, богати обяснения. <b>Цена:</b> данните пътуват, lock-in.</p>
+        <div style="flex:none"><span class="chip k">Snyk Agent Fix</span><span class="chip k">Copilot Autofix</span><span class="chip k">Wiz AI-SPM</span></div>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>OSS + hosted AI</b><p class="small">балансът</p></div>
+        <p style="flex:1">OSS скенерите остават източник на истината; hosted LLM добавя обяснение/triage/fix. Евтино за пилот, модулно. <b>Цена:</b> data egress въпроси.</p>
+        <div style="flex:none"><span class="chip k">Semgrep CE + LLM</span><span class="chip k">Promptfoo</span></div>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>OSS + собствен AI</b><p class="small">чувствителни данни</p></div>
+        <p style="flex:1">Всичко локално — максимален контрол на данните. <b>Цена:</b> най-висок operations товар; качеството на модела е ваш проблем.</p>
+        <div style="flex:none"><span class="chip k">локален модел</span><span class="chip k">garak</span><span class="chip k">PyRIT</span></div>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:.9rem">Печелившият модел за повечето екипи е <span class="blue">хибрид</span>: детерминистичен gate + AI там, където маха toil.</p>
+  </div>
+</section>
+<!-- 7.5 · COST CASCADE -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Препоръчаната архитектура · икономика на детекцията</div>
+    <h2 class="auto" style="--d:.08s">Започваме просто. <span class="hl">AI идва последен — защото е скъп.</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1rem">Всеки слой хваща каквото може и подава нататък само остатъка. До AI достига малка, скъпа част — и плащате само за нея.</p>
+    <div class="caxis auto" style="--d:.2s; margin-bottom:.4rem"><span>↑ широко · евтино · на всичко</span><span>тясно · скъпо · само остатъка ↓</span></div>
+    <div class="casc">
+      <div class="cstep s1 fr" style="width:100%"><div class="cn">Static<span class="csub">сигнатури · regex · linters</span></div><div class="cmid">gitleaks · Semgrep rules · Trivy — лови очевидното на всеки commit</div><span class="ccost">~$0 · мигновено</span></div>
+      <div class="cstep s2 fr" style="width:84%"><div class="cn">Heuristic<span class="csub">scoring · репутация · прагове</span></div><div class="cmid">възраст на пакет · entropy · поведение — лови подозрителното</div><span class="ccost">¢ · евтино</span></div>
+      <div class="cstep s3 fr" style="width:64%"><div class="cn">Deterministic<span class="csub">dataflow · taint · SCA · DAST</span></div><div class="cmid">CodeQL · OSV · ZAP — лови реалните бъгове</div><span class="ccost">$ · CI compute</span></div>
+      <div class="cstep s4 fr" style="width:46%"><div class="cn">AI<span class="csub">reasoning · контекст</span></div><div class="cmid">triage · business logic · novel</div><span class="ccost">$$$ · скъпо</span></div>
+    </div>
+    <p class="quote fr" style="margin-top:1rem">Същият принцип като при alert triage: <b>детектирай евтино, разследвай умно</b> — AI само там, където контекстът наистина решава.</p>
+  </div>
+</section>
+
+<!-- 8 · MATRIX 1 -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Инструменти по проблем · 1/2</div>
+    <h2 class="auto" style="--d:.08s">Сравнявайте по проблем, <span class="thin">не по маркетинг</span></h2>
+    <div style="display:flex; flex-direction:column; gap:.7rem">
+      <div class="row fr">
+        <div class="lab"><b>SAST</b><p class="small">код</p></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> Semgrep CE · CodeQL</p><p><b class="blue">+ AI:</b> Copilot Autofix · Snyk Agent Fix · Semgrep Multimodal (IDOR, broken authz)</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Находките идват от скенера. AI дава обяснението и кандидат-fix-а — човек преглежда.</p>
+      </div>
+      <div class="row fr" style="border-color:#b9ecd3">
+        <div class="lab"><b>Secrets</b><p class="small">⭐ почнете оттук</p></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> GitHub secret scanning · gitleaks</p><p><b class="blue">+ AI:</b> generic password detection · AI-генерирани custom regex-и</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Най-нисък риск, най-висок ROI за AI — хваща неструктурирани пароли, които regex пропуска.</p>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>Dependencies, контейнери, SBOM</b></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> Trivy · Dependabot · Snyk Open Source</p><p><b class="blue">+ AI:</b> приоритизация · safe upgrade guidance</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Истината живее в package и image метаданните, не в изхода на модела.</p>
+      </div>
+      <div class="row fr">
+        <div class="lab"><b>DAST &amp; API</b></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> ZAP baseline / full / API scan</p><p><b class="blue">+ AI:</b> шумопонижение · корелация код ↔ runtime</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Веригата от доказателства остава детерминистична; AI обобщава и корелира.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · MATRIX 2 -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Инструменти по проблем · 2/2</div>
+    <h2 class="auto" style="--d:.08s">Новите проблеми <span class="thin">— posture, shadow AI, red teaming</span></h2>
+    <div style="display:flex; flex-direction:column; gap:.7rem">
+      <div class="row fr">
+        <div class="lab"><b>Cloud &amp; AI posture</b></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> класически CSPM / CNAPP</p><p><b class="blue">+ AI:</b> Wiz AI-APP / AI-SPM — откриване на AI активи, attack paths, code↔cloud</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Става задължително щом екипите ползват Bedrock / Vertex / OpenAI на много места.</p>
+      </div>
+      <div class="row fr" style="border-color:#efc7c4">
+        <div class="lab"><b>Shadow AI</b><p class="small">неуправлявано ползване</p></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> SCM policy · code review</p><p><b class="blue">+ AI:</b> Semgrep Shadow AI rules — директни API викания, неодобрени LLM библиотеки</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem"><b class="red">Първият AI security проблем в повечето фирми не е prompt injection — а кой изобщо ползва AI.</b></p>
+      </div>
+      <div class="row fr" style="border-color:#b9ecd3">
+        <div class="lab"><b>AI red teaming</b><p class="small">RAG · copilots · агенти</p></div>
+        <div style="flex:1.1"><p><b>Детерминистично:</b> ръчни test harness-и</p><p><b class="blue">+ AI:</b> Promptfoo · garak · PyRIT — структурирани атаки: injection, leakage, jailbreaks</p></div>
+        <p style="flex:1; border-left:1px solid var(--line); padding-left:1rem">Мостът от „имаме AI фийчър“ към „имаме AI система с измерим риск“.</p>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:.9rem">Vendor-ите не влизат в една „AI кутийка“ — те влагат AI на различни слоеве. Затова сравнявайте <b>по проблем</b>.</p>
+  </div>
+</section>
+
+<!-- 9.4 · SSDLC -->
+<section class="slide" style="padding-top:5.5vh; padding-bottom:8.5vh">
+  <div class="wrap">
+    <div class="eyebrow auto">SSDLC · Microsoft SDL</div>
+    <h2 class="auto" style="--d:.08s; margin-bottom:.7rem">10-те практики — <span class="thin">OSS за обема, AI за контекста</span></h2>
+    <div class="ptbl sdl auto" style="--d:.16s">
+      <div class="ptr hd"><span>Практика</span><span>OSS инструменти</span><span>Как се включва AI</span></div>
+      <div class="ptr"><div class="tool"><span class="pn">1</span> Стандарти, метрики &amp; governance</div><div class="ossm">OPA/Conftest · OpenSSF Scorecard · OSCAL</div><small>RAG чат върху политиките („може ли да…?“); авто-генерирани метрики и отчети за борда.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">2</span> Доказани features, езици, frameworks</div><div class="ossm">Semgrep/OpenGrep · CodeQL</div><small>Secure-by-default скелети + autofix; правилата ги налагат като gate в CI.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn easy">3</span> Design review &amp; threat modeling</div><div class="ossm">OWASP Threat Dragon · STRIDE-GPT · pytm</div><small>⚡ Подай дизайна → STRIDE, attack trees, пропуснати въпроси. Най-лесната фаза за AI.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">4</span> Криптографски стандарти</div><div class="ossm">Semgrep crypto rules · testssl.sh · sslyze</div><small>Открива слаба/домашна крипто; само проверява срещу стандарта — никога не „изобретява“.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn hot">5</span> Сигурна верига на доставки</div><div class="ossm">OSV-Scanner · Trivy · Syft/Grype · cosign</div><small>🔥 Поведенчески анализ на пакети (install, мрежа, обфускация), не само CVE; slopsquatting.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">6</span> Сигурна инженерна среда</div><div class="ossm">gitleaks · devcontainers · SkillGuard · Harden-Runner</div><small>Преглед на skills/MCP преди инсталация; scoped краткоживущи creds за агентите.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">7</span> Security testing</div><div class="ossm">ZAP · Nuclei · Vulnhuntr · AFL++ · CAI</div><small>AI fuzz таргети, source→sink проследяване, Nuclei-AI шаблони — срещу staging, с валидация.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">8</span> Сигурност на платформата</div><div class="ossm">Checkov · KICS · Trivy · kube-bench</div><small>Обяснява находките и предлага fix в PR; детекцията остава детерминистична.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">9</span> Мониторинг &amp; response</div><div class="ossm">Wazuh · Sigma · Timesketch · OpenSearch AD</div><small>Triage, обогатяване, DFIR разказ; Sec-Gemini агент в Timesketch за първи преглед.</small></div>
+      <div class="ptr"><div class="tool"><span class="pn">10</span> Security обучения</div><div class="ossm">OWASP Juice Shop · WebGoat</div><small>Генерира phishing симулации, CTF и secure-coding куизове от вашия собствен код.</small></div>
+    </div>
+    <p class="quote fr" style="margin-top:.7rem">Не нов процес — същият lifecycle, който (би трябвало да) имате. <b>⚡ фаза 3 се автоматизира най-лесно · 🔥 фаза 5 е най-горещият риск в момента.</b></p>
+  </div>
+</section>
+
+<!-- 9.5 · AGENTIC PENTESTING -->
+<section class="slide" style="padding-top:5.5vh; padding-bottom:8.5vh">
+  <div class="wrap">
+    <div class="eyebrow auto">Offensive · Agentic AI Pentesting</div>
+    <h2 class="auto" style="--d:.08s; margin-bottom:.9rem">Агентните pentest инструменти <span class="thin">— бърз обзор</span></h2>
+    <div class="ptbl auto" style="--d:.16s">
+      <div class="ptr hd"><span>Инструмент</span><span>Фокус</span><span>Ключова способност</span><span>Автономност</span><span>Най-подходящ за</span></div>
+      <div class="ptr"><div class="tool">ZeroThreat</div><small>Web apps &amp; API</small><small>AI reasoning + валидиран exploit</small><div><span class="ac part">Partially Autonomous</span></div><small>Непрекъснат pentest с proof-of-exploit</small></div>
+      <div class="ptr"><div class="tool">XBOW</div><small>Web уязвимости</small><small>Паралелни атаки в машинен мащаб</small><div><span class="ac full">Fully Autonomous</span></div><small>Човешка дълбочина на машинна скорост</small></div>
+      <div class="ptr"><div class="tool">Burp Suite</div><small>Ръчен pentest</small><small>MCP-задвижен AI в Repeater</small><div><span class="ac hitl">Human-in-the-loop</span></div><small>Експерти, които искат AI co-pilot</small></div>
+      <div class="ptr"><div class="tool">Strix</div><small>Cloud-native стекове</small><small>Граф на attack paths</small><div><span class="ac part">Partially Autonomous</span></div><small>Постоянен adversarial натиск в облака</small></div>
+      <div class="ptr"><div class="tool">HexStrike</div><small>Offensive frameworks</small><small>Оркестрация на 200+ инструмента</small><div><span class="ac hitl">Human-in-the-loop</span></div><small>OSS CTF и bug bounty hunting</small></div>
+      <div class="ptr"><div class="tool">Mindgard</div><small>AI / LLM инфраструктура</small><small>Автоматизиран AI red teaming</small><div><span class="ac cont">Continuous Automated</span></div><small>Защита на production AI системи</small></div>
+      <div class="ptr"><div class="tool">Synack</div><small>Enterprise мащаб</small><small>Elite researchers + AI (Sara)</small><div><span class="ac hyb">Hybrid · Human+AI</span></div><small>Регулирани индустрии с ръчна увереност</small></div>
+      <div class="ptr"><div class="tool">Escape</div><small>API &amp; GraphQL</small><small>Business-logic тестване</small><div><span class="ac part">AI-Powered DAST</span></div><small>Екипи с високоскоростни API deploy-и</small></div>
+      <div class="ptr"><div class="tool">Horizon3</div><small>Инфраструктура</small><small>Реално attack chaining</small><div><span class="ac full">Fully Autonomous</span></div><small>Production-safe валидация на инфраструктура</small></div>
+      <div class="ptr"><div class="tool">FireCompass</div><small>External footprint</small><small>Multi-stage attack-tree engine</small><div><span class="ac full">Fully Autonomous</span></div><small>Continuous external attack surface mgmt</small></div>
+      <div class="ptr ak"><div class="tool">Aikido</div><small>Dev-first AppSec · code→cloud</small><small>AI AutoFix + AutoTriage над SAST/SCA/DAST</small><div><span class="ac hitl">AI-augmented</span></div><small>All-in-one AppSec за dev екипи</small></div>
+    </div>
+    <div class="fr" style="margin-top:.85rem; display:flex; gap:1.3rem; align-items:center; flex-wrap:wrap">
+      <div class="lgnd">
+        <b><i style="background:var(--red)"></i>Fully Autonomous</b>
+        <b><i style="background:#fbbf24"></i>Partially / DAST</b>
+        <b><i style="background:var(--blue)"></i>Human-in-the-loop</b>
+        <b><i style="background:var(--mint)"></i>Continuous</b>
+        <b><i style="background:#a78bfa"></i>Hybrid</b>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:.7rem">Autonomous ≠ unsupervised: <b>обхват, оторизация и proof-of-exploit</b> остават задължителни. Намиране ≠ експлоатиране. <span style="font-weight:600; color:var(--soft)">· само срещу оторизирани цели · vendor-reported — валидирайте сами.</span></p>
+  </div>
+</section>
+
+<!-- 11 · MATURITY -->
+<section class="slide">
+  <div class="wrap">
+    <div class="eyebrow auto">Модел на зрялост</div>
+    <h2 class="auto" style="--d:.08s">Въпросът не е „кой продукт“, <span class="thin">а „на кой етап сме“</span></h2>
+    <div class="grid g4" style="gap:.7rem; margin-bottom:1.1rem">
+      <div class="card fr"><div class="tag" style="color:var(--blue); margin-bottom:.45rem">1 · Foundation</div>
+        <p style="color:var(--ink); font-weight:600; font-size:.85rem">Детерминистични SAST, SCA, secrets, DAST, IaC/posture + CI/CD гейтове + AI usage policy.</p>
+        <p class="small" style="margin-top:.4rem">Изход: хигиената е видима и измерена.</p></div>
+      <div class="card fr hl2"><div class="tag" style="color:var(--blue); margin-bottom:.45rem">2 · Assisted</div>
+        <p style="color:var(--ink); font-weight:600; font-size:.85rem">AI обяснения, autofix предложения, FP-редукция, safe upgrades — със spending и residency преглед.</p>
+        <p class="small" style="margin-top:.4rem">Изход: AI маха toil, без да чупи governance.</p></div>
+      <div class="card fr hl2"><div class="tag" style="color:var(--blue); margin-bottom:.45rem">3 · Governed</div>
+        <p style="color:var(--ink); font-weight:600; font-size:.85rem">Shadow AI детекция, scoped repo достъп, AI evals в CI, provenance на модели и датасети.</p>
+        <p class="small" style="margin-top:.4rem">Изход: AI ползването е инвентаризирано и ограничено.</p></div>
+      <div class="card fr mintc"><div class="tag" style="color:var(--mint-ink); margin-bottom:.45rem">4 · Resilient</div>
+        <p style="color:var(--ink); font-weight:600; font-size:.85rem">Prompt-injection защити, output валидация, least-privilege tools, непрекъснат AI red teaming, AI-SPM.</p>
+        <p class="small" style="margin-top:.4rem">Изход: AI системите са наблюдаеми и защитими.</p></div>
+    </div>
+    <p class="quote fr">Реалистично за тази зала: <b>Assisted сега, Governed после.</b> Resilient — само ако оперирате AI продукти или вътрешни агенти.</p>
+  </div>
+</section>
+
+<!-- 13.1 · GOVERNANCE · POLICY -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Управление</div>
+    <h2 class="auto" style="--d:.08s">Политика за използване на AI</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1rem">Един документ, който всеки служител може да разбере и приложи. Без него всяко правило е слух.</p>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="dot">1</span> Одобрени инструменти</h3><p>Ясен списък: кои AI услуги са разрешени, за какви данни и задачи — и къде се иска одобрение за нов инструмент.</p></div>
+      <div class="card fr"><h3><span class="dot">2</span> Забранени данни</h3><p>Какво никога не влиза в публичен модел: лични данни, клиентска информация, търговски тайни, изходен код, идентификационни данни.</p></div>
+      <div class="card fr"><h3><span class="dot">3</span> Роли и отговорности</h3><p>Собственик на политиката, одобряващ нови инструменти, собственик на всеки AI агент и система — без собственик няма управление.</p></div>
+      <div class="card fr"><h3><span class="dot">4</span> Проверка на резултатите</h3><p>AI изходът се преглежда от човек преди да стигне до клиент, продукция или решение — отговорността остава човешка.</p></div>
+      <div class="card fr"><h3><span class="dot">5</span> Докладване на инциденти</h3><p>Изтекли данни в чатбот, подозрителен deepfake, компрометиран агент — къде и как се докладва, без страх от наказание.</p></div>
+    </div>
+  </div>
+</section>
+<!-- 13.2 · GRC PROGRAM -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Управление · GRC</div>
+    <h2 class="auto" style="--d:.08s">GRC — управление на AI security програмата</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.1rem">Същият принцип: автоматизирай <b>low-risk / high-return</b> първо, дръж човека в контура за решенията. Започни малко и расти.</p>
+    <div class="grid g2">
+      <div class="card fr hl2"><h3><span class="dot">1</span> Генериране на политики — low-hanging fruit</h3><p>AI прави чернова на политики, стандарти и процедури от рамките (ISO 27001, DORA, NIS 2) — човек ги адаптира към контекста и одобрява.</p></div>
+      <div class="card fr"><h3><span class="dot">2</span> Автоматизирано събиране на evidence</h3><p>Доказателствата (логове, конфигурации, тикети, screenshot-и) се събират непрекъснато и автоматично — не точково в нощта преди одита.</p></div>
+      <div class="card fr warn"><h3><span class="dot r">3</span> Автоматизиран риск — но human-in-the-loop</h3><p>AI предлага рискове и оценки; <b>внедряването и прегледът остават ръчни и човешки.</b> Рискът е решение, не само текст.</p></div>
+      <div class="card fr mintc"><h3><span class="dot m">4</span> Изградете си агенти — започнете с n8n</h3><p>Прости workflow-и в <b>n8n</b>, после собствени агенти. Евтино, видимо, под контрол — растете от там нататък.</p></div>
+    </div>
+    <div class="banner acc fr"><span class="bi">📌</span><div><b>Акцент:</b> Вържете всяка AI употреба към измерим резултат (време/цена за одит) и мащабирайте чак след доказан контрол.</div></div>
+  </div>
+</section>
+
+<!-- 13.3 · GRC OVERVIEW SHOT -->
+<section class="slide" style="padding-top:5vh; padding-bottom:8vh">
+  <div class="wrap">
+    <div class="eyebrow auto">Управление · GRC · в действие</div>
+    <h2 class="auto" style="--d:.08s; margin-bottom:.8rem">Един изглед: <span class="thin">compliance, риск и устойчивост</span></h2>
+    <div class="shot auto" style="--d:.18s"><img src="grc_overview.png" alt="GRC overview dashboard"></div>
+    <p class="cap fr">Cross-framework на едно място — съответствие по DORA / NIS 2 / PCI / ISO, risk heatmap и топ рискове с inherent vs. residual оценка. Блокчетата се подреждат спрямо вашия workflow.</p>
+  </div>
+</section>
+
+<!-- 13.4 · GRC CROSSWALK SHOT -->
+<section class="slide" style="padding-top:5vh; padding-bottom:8vh">
+  <div class="wrap">
+    <div class="eyebrow auto">Управление · GRC · crosswalk</div>
+    <h2 class="auto" style="--d:.08s; margin-bottom:.8rem">Внедри веднъж, <span class="hl">покрий навсякъде</span></h2>
+    <div class="shot auto" style="--d:.18s"><img src="crosswalk.png" alt="Control crosswalk across frameworks"></div>
+    <p class="cap fr">~70% припокриване между 17 рамки · <b>71% спестено усилие.</b> Една контрола (криптиране, MFA, логване, breach notification…) → DORA, NIS 2, GDPR, ISO 27001/27017 наведнъж.</p>
+  </div>
+</section>
+
+<!-- 8 · IDENTIFY AI -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Идентифициране</div>
+    <h2 class="auto" style="--d:.08s">Как да открием AI в организацията</h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1rem">Преди да управлявате, трябва да видите. Комбинирайте няколко източника — нито един не е достатъчен сам:</p>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="ic">🌐</span> Мрежов трафик и DNS</h3><p>Кой достъпва AI домейни (чатботове, API крайни точки)? Прокси/SASE журналите показват реалната употреба, не декларираната.</p></div>
+      <div class="card fr"><h3><span class="ic">💳</span> Финансови следи</h3><p>Абонаменти и разходи по фирмени карти — AI услугите оставят следа в счетоводството, дори да я няма в ИТ регистъра.</p></div>
+      <div class="card fr"><h3><span class="ic">🔑</span> SaaS и OAuth одит</h3><p>Какви приложения са свързани към фирмения акаунт (Google/Microsoft)? AI плъгините искат широки права за поща и документи.</p></div>
+      <div class="card fr"><h3><span class="ic">💻</span> Кодови хранилища</h3><p>Търсене за AI SDK-та и API ключове в кода — вградените LLM извиквания са най-невидимата употреба.</p></div>
+      <div class="card fr mintc"><h3><span class="ic">🗣</span> Анкета без наказание</h3><p>Попитайте екипите какво ползват и защо. Амнистия + бърз процес за одобрение дава по-пълна картина от всяка техническа мярка.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · TECHNICAL CONTROLS -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Управление на моделите</div>
+    <h2 class="auto" style="--d:.08s">Технически контроли за AI системи</h2>
+    <div class="grid g3" style="margin-top:.3rem">
+      <div class="card fr"><h3><span class="ic">🚪</span> AI gateway / прокси</h3><p>Единна входна точка към всички модели: централно журналиране, лимити на заявките, маскиране на чувствителни данни, превключване между доставчици.</p></div>
+      <div class="card fr"><h3><span class="ic">🛑</span> DLP за заявките</h3><p>Откриване и блокиране на лични данни, тайни и класифицирана информация преди да напуснат организацията.</p></div>
+      <div class="card fr"><h3><span class="ic">🧱</span> Guardrails на входа и изхода</h3><p>Филтри срещу prompt injection и jailbreak на входа; проверка на изхода за изтичане на данни и опасно съдържание.</p></div>
+      <div class="card fr"><h3><span class="ic">🔐</span> Най-малки права за агентите</h3><p>Отделна идентичност на всеки агент, кратко живеещи тайни, ограничен набор инструменти, изрично одобрение за деструктивни действия.</p></div>
+      <div class="card fr"><h3><span class="ic">📝</span> Журналиране и одитна следа</h3><p>Кой какво попита, какво отговори моделът, какво направи агентът — без това няма нито разследване, нито съответствие.</p></div>
+      <div class="card fr"><h3><span class="ic">🎯</span> Red teaming на AI</h3><p>Редовни тестове срещу собствените системи: prompt injection, jailbreak, извличане на данни — преди нападателите да го направят.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 14.5 · MYTHOS / FABLE 5 REALITY CHECK -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow r auto">Състоянието на нещата · юни 2026</div>
+    <h2 class="auto" style="--d:.08s; margin-bottom:.7rem">Снощи излезе Fable 5 — <span class="thin">но повече находки ≠ повече сигурност</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.1rem">Най-мощният клас модели на Anthropic вече е публичен. Това сменя икономиката на нападателя и защитника — но не отменя нито един от досегашните принципи.</p>
+    <div class="grid g3">
+      <div class="card fr hl2"><h3><span class="ic">📢</span> Релийзът</h3><p><b>Mythos</b> (април) — ограничен, ~12 партньора, claim-ва хиляди 0-days (27-год. OpenBSD, 17-год. FreeBSD RCE).<br><b>Fable 5</b> (снощи) — първият публичен Mythos-клас; hard safety limits, при кибер/био пада към Opus 4.8.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🌊</span> Твърде много находки</h3><p>AI намира <b>~5× повече</b>, отколкото поправяме. XBOW: 1060 подадени, <b>45% още нерешени</b>; NVD: само ~32% обогатени. Bottleneck-ът е triage и remediation, не discovery.</p></div>
+      <div class="card fr warn"><h3><span class="ic">💸</span> Твърде скъпо</h3><p><b>$10 / $50</b> за M токена — 2× Opus. Дълбоките сканове струват реални пари. AISLE: <code class="k">nano-analyzer</code> преоткри FreeBSD бъга за <b>&lt; $100</b> — „moat-ът е системата, не моделът“.</p></div>
+    </div>
+    <p class="quote fr" style="margin-top:1rem"><b>Намиране ≠ Поправяне ≠ Експлоатиране.</b> Пазете скъпия frontier модел за дълбочинни одити — не за всеки scan, всеки alert и всеки PR.</p>
+  </div>
+</section>
+
+<!-- 14.6 · APPROACH -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Как да го приложим на практика</div>
+    <h2 class="auto" style="--d:.08s">Първо: <span class="hl">вземете водещия модел за задачата</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1.2rem">Един модел не печели навсякъде. Изберете по задача — и се водете по <b>независими бенчмаркове</b>, не по маркетинга. Три домейна, три класации:</p>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="ic">🧑‍💻</span> Secure code review &amp; writing</h3><p>Кой пише и ревюира сигурен код — sanitization, authN, crypto, vuln detection.</p><div style="margin-top:.5rem"><span class="chip k">BridgeBench Security</span></div></div>
+      <div class="card fr"><h3><span class="ic">🛡</span> SOC / alert triage</h3><p>Кой разследва alert-ите по цяла kill-chain — true/false positive, доказателства, обобщение.</p><div style="margin-top:.5rem"><span class="chip k">Simbian AI SOC</span></div></div>
+      <div class="card fr"><h3><span class="ic">⚔</span> Offensive / vuln discovery</h3><p>Кой намира и експлоатира — CTF, attack chains, exploit reproduction.</p><div style="margin-top:.5rem"><span class="chip k">UK AISI · ExploitBench</span></div></div>
+    </div>
+    <p class="quote fr" style="margin-top:1.1rem">Класациите се менят месечно. <b>Отворете живия leaderboard преди да изберете</b> — не разчитайте на слайд отпреди месец.</p>
+  </div>
+</section>
+
+<!-- 14.7 · BENCH: SECURE CODE -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Бенчмарк 1/3 · Secure code review &amp; writing</div>
+    <h2 class="auto" style="--d:.08s">Кой пише и ревюира <span class="hl">сигурен код</span></h2>
+    <div class="bgrid auto" style="--d:.16s">
+      <div class="ovr"><h3>📋 BridgeBench Security</h3>
+        <p>30 експертни задачи в 6 домейна, 500+ теста (вкл. скрити adversarial edge cases). Мери sanitization, authentication, access control, crypto коректност и vuln detection — отделно <b>visible</b> vs <b>hidden</b> pass rate.</p>
+        <div class="meta">31 модела · ъпдейтван 28.05.2026</div>
+      </div>
+      <div>
+        <div class="lb">
+          <div class="lbr t1"><span class="rk">1</span><span class="nm">GPT-5.4 family<small>водач по общ резултат</small></span><span class="sc">★</span></div>
+          <div class="lbr"><span class="rk">2</span><span class="nm">Claude Sonnet 4.5<small>най-балансиран · ≥87 във всеки домейн</small></span><span class="sc">≥87</span></div>
+          <div class="lbr"><span class="rk">3</span><span class="nm">Qwen 3.6 Plus<small>43.3% task success</small></span><span class="sc">82.4</span></div>
+        </div>
+        <div class="lbnote">Топ резултати от 31 тествани · скалата е 0–100 по домейн.</div>
+        <div class="lblink">📊 Жив пълен leaderboard → bridgebench.ai/security</div>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:1rem">Силен в алгоритми ≠ силен в сигурност. За security код търсете <b>баланс във всички домейни</b>, не върхов резултат на едно.</p>
+  </div>
+</section>
+
+<!-- 14.8 · BENCH: SOC -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Бенчмарк 2/3 · SOC / alert triage</div>
+    <h2 class="auto" style="--d:.08s">Кой разследва <span class="hl">alert-ите</span> най-добре</h2>
+    <div class="bgrid auto" style="--d:.16s">
+      <div class="ovr"><h3>🛡 Simbian AI SOC Leaderboard</h3>
+        <p>100 full-kill-chain сценария по поведението на реални APT групи, покриващи MITRE ATT&amp;CK (ransomware, phishing…). Моделът трябва да реши <b>true/false positive</b>, да намери доказателства и да обобщи активността на нападателя.</p>
+        <div class="meta">Anthropic · OpenAI · Google · DeepSeek</div>
+      </div>
+      <div>
+        <div class="lb">
+          <div class="lbr t1"><span class="rk">★</span><span class="nm">Печели генералистът<small>силен и в код, и в разсъждение</small></span><span class="sc">61–67%</span></div>
+          <div class="lbr"><span class="rk">→</span><span class="nm">Тесен специалист<small>само код / само reasoning</small></span><span class="sc">по-зле</span></div>
+          <div class="lbr"><span class="rk">↑</span><span class="nm">Mix от LLM-и<small>или SOC-специфичен тренинг</small></span><span class="sc">най-добре</span></div>
+        </div>
+        <div class="lbnote">Всички тествани завършват 61–67% от разследването. „Thinking“ режим дава пренебрежимо предимство.</div>
+        <div class="lblink">📊 Жив пълен leaderboard → simbian.ai/best-ai-for-cybersecurity</div>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:1rem">За SOC <b>не избирайте най-„кодовия“ модел.</b> Триажът иска разсъждение + контекст — генералист или mix бие специалиста.</p>
+  </div>
+</section>
+
+<!-- 14.9 · BENCH: OFFENSIVE -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow r auto">Бенчмарк 3/3 · Offensive / vuln discovery</div>
+    <h2 class="auto" style="--d:.08s">Кой <span class="hl">намира и експлоатира</span></h2>
+    <div class="bgrid auto" style="--d:.16s">
+      <div class="ovr" style="background:var(--red-soft); border-color:#efc7c4"><h3>⚔ UK AISI · ExploitBench</h3>
+        <p><b>ExploitBench (Cap%)</b> — успешно възпроизвеждане на exploit. AISI тества и: експертни CTF (Mythos: <b>73%</b> — невъзможни за модел преди 04.2025) и „TLO“ — 32-стъпкова атака (~20ч човешка работа): Mythos пръв я завършва (3/10), средно <b>22/32</b> стъпки срещу 16 за Opus 4.6.</p>
+        <div class="meta" style="color:var(--red)">UK AI Security Institute · DataCamp</div>
+      </div>
+      <div>
+        <div class="lb">
+          <div class="lbr t1"><span class="rk">1</span><span class="nm">Claude Mythos 5<small>+38 пр.п. — най-голямата преднина</small></span><div class="tr"><div class="tf" style="--w:100%;--d:.4s"></div></div><span class="sc">78%</span></div>
+          <div class="lbr"><span class="rk">2</span><span class="nm">Claude Mythos Preview</span><div class="tr"><div class="tf" style="--w:88%;--d:.5s"></div></div><span class="sc">69%</span></div>
+          <div class="lbr"><span class="rk">3</span><span class="nm">Claude Opus 4.8</span><div class="tr"><div class="tf" style="--w:51%;--d:.6s"></div></div><span class="sc">40%</span></div>
+          <div class="lbr"><span class="rk">4</span><span class="nm">GPT-5.5</span><div class="tr"><div class="tf" style="--w:44%;--d:.7s"></div></div><span class="sc">34%</span></div>
+        </div>
+        <div class="lbnote">ExploitBench Cap%. Fable 5 пада към Opus 4.8 при кибер заявки (safety classifiers).</div>
+      </div>
+    </div>
+    <p class="quote fr" style="margin-top:1rem">Тук frontier моделът наистина води — но е <b>скъп и ограничен</b>. И пак: намиране ≠ експлоатиране в реална среда.</p>
+  </div>
+</section>
+
+<!-- 14.10 · BUILD A FRAMEWORK -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Изградете рамка</div>
+    <h2 class="auto" style="--d:.08s">Harness · skills · workflows — <span class="thin">изградете своята рамка</span></h2>
+    <p class="lead auto" style="--d:.14s; margin-bottom:1rem">Около избрания модел сложете повтаряема рамка: <b>harness</b> (ReAct loop + детерминистична валидация), набор от <b>skills</b>, или <b>workflows</b> (автоматизации/действия). Започнете с <b>n8n</b> и растете оттам.</p>
+    <div class="tag" style="margin-bottom:.5rem; color:var(--red)">⚠ Пазете се от</div>
+    <div class="grid g3" style="margin-bottom:.9rem">
+      <div class="card fr warn"><h3><span class="ic">🧨</span> Зловредни skills</h3><p>13.4% от skills в маркетплейсите имат критични проблеми — сканирайте (SkillGuard) и пинвайте версии.</p></div>
+      <div class="card fr warn"><h3><span class="ic">💥</span> Деструктивни операции</h3><p>Агентът трие/пише/деплойва. Изрично одобрение за деструктивни действия, sandbox, dry-run.</p></div>
+      <div class="card fr warn"><h3><span class="ic">🕳</span> Изтичане на данни</h3><p>Untrusted вход + secrets + външна комуникация = ексфилтрация. Rule of Two, DLP, scoped creds.</p></div>
+    </div>
+    <div class="banner acc fr"><span class="bi">💰</span><div><b>Adapt, improvise, overcome — и винаги FinOps.</b> Следете разхода: дълбок in-depth scan може да струва <b>до $200</b> и да върне камара находки. Бюджет, лимити, преглед на spend-а.</div></div>
+  </div>
+</section>
+
+<!-- 14.11 · CONCLUSIONS -->
+<section class="slide dfs">
+  <div class="wrap">
+    <div class="eyebrow auto">Изводи</div>
+    <h2 class="auto" style="--d:.08s">Какво да отнесете със себе си</h2>
+    <div class="banner acc auto" style="--d:.14s; margin-top:0; margin-bottom:1rem"><span class="bi">🧭</span><div><b>Намиране ≠ Поправяне ≠ Експлоатиране.</b> Детерминистична основа · AI за контекста · човек за решението · AI-security само където наистина има AI.</div></div>
+    <div class="grid g3">
+      <div class="card fr"><h3><span class="dot">1</span> Утре сутрин</h3><p>AI върху secrets и autofix — най-нисък риск, най-висок ROI. Зад детерминистичен gate.</p></div>
+      <div class="card fr"><h3><span class="dot">2</span> Този quarter</h3><p>Открийте Shadow AI. Политика, собственици и идентифициране — управлението започва тук.</p></div>
+      <div class="card fr"><h3><span class="dot">3</span> Ако строите AI</h3><p>Изберете модел по бенчмарк · рамка (harness/skills/workflows) · guardrails + red teaming в CI.</p></div>
+    </div>
+    <div class="fr" style="margin-top:1rem">
+      <span class="chip m">OSS носи обема, AI — контекста</span>
+      <span class="chip">Агентите са NHI: собственик + min права + журнал</span>
+      <span class="chip r">FinOps: дълбок scan до $200</span>
+      <span class="chip a">отваряйте живите leaderboard-и</span>
+    </div>
+  </div>
+</section>
+
+<!-- 15 · CLOSING -->
+<section class="slide">
+  <div class="wrap" style="text-align:center">
+    <h1 class="auto" style="--d:.1s; font-size:clamp(3rem,8vw,6rem)">Благодаря!</h1>
+    <h1 class="auto" style="--d:.35s; font-size:clamp(2.2rem,5vw,3.6rem); margin-top:.6rem">Q<span class="blue">&amp;</span>A</h1>
+    <p class="auto" style="--d:.55s; margin-top:1.6rem; font-weight:700; font-size:1rem; color:var(--gray)">Миглен Евлогиев · <span class="blue">miglen.com</span> · XAKEP.bg</p>
+  </div>
+</section>
+</main>
+
+<div id="chrome">
+  <span id="brand">AI Security in Practice · 10.06.2026</span>
+  <div id="navui">
+    <span id="ctr">1 / 1</span>
+    <button class="nbtn" id="prev" aria-label="Назад">←</button>
+    <button class="nbtn" id="next" aria-label="Напред">→</button>
+  </div>
+</div>
+<div class="hint"><kbd>←</kbd> <kbd>→</kbd> навигация · <kbd>Space</kbd> следваща стъпка · <kbd>F</kbd> цял екран</div>
+
+<script>
+(function(){
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const bar = document.getElementById('bar');
+  const ctr = document.getElementById('ctr');
+  let cur = 0;
+
+  function frags(s){ return Array.from(s.querySelectorAll('.fr')); }
+
+  // fit the active slide's content to the viewport (fill space; never overflow)
+  const CW = 1200, MAXS = 1.65, TOP = 60, BOT = 60, SIDE = 46;
+  function fit(s){
+    const w = s && s.querySelector('.wrap'); if (!w) return;
+    w.style.transform = 'none';
+    const natH = w.offsetHeight || 1;
+    const availW = window.innerWidth - SIDE * 2;
+    const availH = window.innerHeight - TOP - BOT;
+    let sc = Math.min(availW / CW, availH / natH, MAXS);
+    if (!isFinite(sc) || sc <= 0) sc = 1;
+    w.style.transform = 'scale(' + sc + ')';
+  }
+  function refit(){ fit(slides[cur]); }
+  window.addEventListener('resize', refit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+
+  function counters(s){
+    s.querySelectorAll('[data-count]:not(.done)').forEach(el=>{
+      el.classList.add('done');
+      const to = parseInt(el.dataset.to, 10) || 0;
+      const t0 = performance.now(), dur = 1400;
+      function tick(t){
+        const p = Math.min((t - t0) / dur, 1);
+        const e = 1 - Math.pow(1 - p, 3);
+        el.textContent = Math.round(to * e).toLocaleString('bg-BG');
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  function go(n, showFrags){
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    cur = n;
+    slides.forEach((s, k) => {
+      s.classList.toggle('active', k === n);
+      s.classList.toggle('before', k < n);
+    });
+    frags(slides[n]).forEach(f => f.classList.toggle('vis', !!showFrags));
+    bar.style.width = ((n + 1) / slides.length * 100) + '%';
+    ctr.textContent = (n + 1) + ' / ' + slides.length;
+    if (location.hash !== '#' + (n + 1)) history.replaceState(null, '', '#' + (n + 1));
+    setTimeout(() => counters(slides[n]), 250);
+    requestAnimationFrame(() => fit(slides[n]));
+  }
+
+  function next(){
+    const f = frags(slides[cur]).find(x => !x.classList.contains('vis'));
+    if (f) { f.classList.add('vis'); } else { go(cur + 1, false); }
+  }
+  function prev(){
+    const v = frags(slides[cur]).filter(x => x.classList.contains('vis'));
+    if (v.length) { v[v.length - 1].classList.remove('vis'); } else { go(cur - 1, true); }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown': e.preventDefault(); next(); break;
+      case 'ArrowLeft': case 'ArrowUp': case 'PageUp': e.preventDefault(); prev(); break;
+      case 'Home': e.preventDefault(); go(0, false); break;
+      case 'End': e.preventDefault(); go(slides.length - 1, false); break;
+      case 'f': case 'F': case 'б': case 'Б':
+        document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+        break;
+    }
+  });
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+
+  let tx = null;
+  document.addEventListener('touchstart', e => { tx = e.changedTouches[0].clientX; }, {passive:true});
+  document.addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 60) { dx < 0 ? next() : prev(); }
+    tx = null;
+  }, {passive:true});
+
+  window.addEventListener('hashchange', () => {
+    const n = parseInt(location.hash.slice(1), 10);
+    if (!isNaN(n) && n - 1 !== cur) go(n - 1, true);
+  });
+
+  // presenting mode: entering fullscreen hides the controls; mouse wiggle reveals them briefly
+  let uiTimer = null;
+  function flashUI(){
+    if (!document.body.classList.contains('presenting')) return;
+    document.body.classList.add('show-ui');
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(() => document.body.classList.remove('show-ui'), 2500);
+  }
+  document.addEventListener('fullscreenchange', () => {
+    const on = !!document.fullscreenElement;
+    document.body.classList.toggle('presenting', on);
+    if (!on) document.body.classList.remove('show-ui');
+    requestAnimationFrame(refit);
+  });
+  document.addEventListener('mousemove', flashUI);
+
+  const start = parseInt(location.hash.slice(1), 10);
+  go(!isNaN(start) ? start - 1 : 0, false);
+})();
+</script>
+</body>
+</html>
